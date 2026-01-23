@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Binomial Sniper: 學名狙擊戰</title>
+    <title>Binomial Sniper: 學名狙擊戰 (硬派背誦版)</title>
     <style>
         :root {
             --bg-color: #0a0e17;
@@ -11,6 +11,7 @@
             --shield-blue: #00f0ff;
             --core-red: #ff0055;
             --ui-border: #333;
+            --hint-color: #f1c40f;
         }
 
         body {
@@ -48,7 +49,6 @@
             overflow: hidden;
         }
 
-        /* 瞄準線特效 */
         .crosshair {
             position: absolute;
             width: 300px;
@@ -72,43 +72,65 @@
             flex-direction: column;
             align-items: center;
             transition: all 0.3s;
+            width: 400px; /* 固定寬度避免文字跳動 */
+        }
+
+        /* 護盾與核心共用樣式 */
+        .layer-box {
+            padding: 20px;
+            border-radius: 10px;
+            text-align: center;
+            margin-bottom: 10px;
+            width: 100%;
+            background: rgba(0,0,0,0.8);
+            position: relative;
         }
 
         /* 第一層：屬名護盾 */
         .shield-layer {
             border: 3px solid var(--shield-blue);
-            padding: 10px 20px;
-            border-radius: 10px;
-            background: rgba(0, 240, 255, 0.1);
             color: var(--shield-blue);
-            font-size: 1.5rem;
-            font-weight: bold;
             box-shadow: 0 0 15px var(--shield-blue);
-            margin-bottom: 10px;
-            text-align: center;
         }
 
         /* 第二層：核心弱點 */
         .core-layer {
-            display: none; /* 初始隱藏 */
+            display: none;
             border: 3px solid var(--core-red);
-            padding: 15px 30px;
-            border-radius: 5px;
-            background: rgba(255, 0, 85, 0.1);
             color: var(--core-red);
-            font-size: 1.8rem;
-            font-weight: bold;
             box-shadow: 0 0 20px var(--core-red);
-            text-align: center;
             animation: pulse 1s infinite;
         }
 
+        /* 隱藏答案的樣式 */
+        .hidden-answer {
+            font-size: 2rem;
+            font-weight: bold;
+            letter-spacing: 5px;
+            filter: blur(8px); /* 模糊處理 */
+            transition: filter 0.2s;
+            user-select: none;
+        }
+        
+        /* 偷看模式 */
+        .layer-box.peeking .hidden-answer {
+            filter: blur(0px); /* 清除模糊 */
+            color: #fff;
+        }
+
+        .hint-label {
+            font-size: 0.8rem;
+            color: #888;
+            margin-bottom: 5px;
+            text-transform: uppercase;
+        }
+
         .hint-text {
-            font-size: 0.9rem;
-            color: #aaa;
-            margin-top: 5px;
-            max-width: 300px;
-            text-align: center;
+            font-size: 1.2rem;
+            color: var(--hint-color);
+            margin-top: 10px;
+            font-weight: bold;
+            line-height: 1.4;
         }
 
         /* 輸入控制台 */
@@ -138,15 +160,7 @@
             padding: 10px;
             text-align: center;
             outline: none;
-            text-transform: lowercase; /* 強制小寫顯示，方便對照 */
-        }
-        
-        .input-label {
-            position: absolute;
-            top: -20px;
-            left: 0;
-            color: #666;
-            font-size: 0.8rem;
+            text-transform: lowercase;
         }
 
         .feedback-msg {
@@ -156,31 +170,33 @@
             color: var(--terminal-green);
         }
 
-        /* 快速鍵提示區 */
         .shortcuts {
             display: flex;
-            gap: 10px;
+            gap: 20px;
             margin-top: 15px;
             font-size: 0.8rem;
             color: #555;
         }
-        .key-btn {
-            border: 1px solid #444;
-            padding: 2px 8px;
+        
+        .status-tag {
+            background: #333;
+            color: #fff;
+            padding: 2px 6px;
             border-radius: 4px;
         }
 
         @keyframes pulse {
             0% { transform: scale(1); }
-            50% { transform: scale(1.05); }
+            50% { transform: scale(1.02); }
             100% { transform: scale(1); }
         }
-
+        
         /* 擊殺特效 */
         .boom {
-            transform: scale(2);
+            transform: scale(1.5);
             opacity: 0;
             filter: blur(10px);
+            transition: all 0.3s;
         }
     </style>
 </head>
@@ -189,7 +205,7 @@
     <div class="hud">
         <div>WAVE: <span id="wave-num">1</span></div>
         <div>SCORE: <span id="score">0</span></div>
-        <div>TARGET: <span id="target-name">...</span></div>
+        <div>STATUS: <span id="status-text">偵測中...</span></div>
     </div>
 
     <div class="battlefield">
@@ -200,15 +216,13 @@
 
     <div class="console-area">
         <div class="input-wrapper">
-            <span class="input-label">TYPE TO KILL (屬名 -> 種名)</span>
-            <input type="text" id="sniper-input" autofocus placeholder="等待目標..." autocomplete="off">
+            <input type="text" id="sniper-input" autofocus placeholder="等待指令..." autocomplete="off">
         </div>
         <div class="feedback-msg" id="feedback"></div>
 
         <div class="shortcuts">
-            <div class="key-btn">[F1] Spodoptera 快捷</div>
-            <div class="key-btn">[F2] Bactrocera 快捷</div>
-            <div class="key-btn">[F3] Aedes 快捷</div>
+            <div>按住 <span class="status-tag">TAB</span> 偷看答案 (不計分)</div>
+            <div>[F1] Spodoptera | [F2] Bactrocera | [F3] Aedes</div>
         </div>
     </div>
 
@@ -240,100 +254,128 @@
     // --- 遊戲狀態 ---
     let currentEnemy = null;
     let score = 0;
-    let state = "GENUS"; // "GENUS" (破盾) -> "SPECIES" (斬殺)
+    let state = "GENUS"; // "GENUS" -> "SPECIES"
 
     const inputEl = document.getElementById('sniper-input');
     const container = document.getElementById('enemy-container');
     const feedback = document.getElementById('feedback');
+    const statusText = document.getElementById('status-text');
 
     // --- 核心邏輯 ---
 
     function spawnEnemy() {
-        // 隨機選一隻
         const data = PEST_DB[Math.floor(Math.random() * PEST_DB.length)];
         currentEnemy = data;
         state = "GENUS";
         
-        // 更新 UI
-        document.getElementById('target-name').textContent = data.name;
         inputEl.value = "";
         inputEl.placeholder = `輸入屬名 (${data.genus.length}字)`;
         feedback.textContent = "";
+        statusText.textContent = "屬名鎖定中";
+        statusText.style.color = "var(--shield-blue)";
 
-        // 渲染 HTML
-        container.className = "enemy"; // 重置特效
+        container.className = "enemy"; 
         container.innerHTML = `
-            <div class="shield-layer" id="shield">
-                🔒 ${data.genus}
+            <div class="shield-layer layer-box" id="shield">
+                <div class="hint-label">TARGET (GENUS)</div>
+                <div class="hint-text">${data.name}</div>
+                <div class="hidden-answer">${data.genus}</div>
             </div>
-            <div class="core-layer" id="core">
-                🎯 ???
-                <div class="hint-text">${data.hint}</div>
+
+            <div class="core-layer layer-box" id="core">
+                <div class="hint-label">WEAKNESS (SPECIES)</div>
+                <div class="hint-text" style="font-size:1rem;">${data.hint}</div>
+                <div class="hidden-answer">${data.species}</div>
             </div>
         `;
     }
 
     function checkInput() {
         const val = inputEl.value.trim();
-        
         if (!currentEnemy) return;
 
         if (state === "GENUS") {
-            // 比對屬名 (不分大小寫)
+            // 比對屬名 (Case insensitive)
             if (val.toLowerCase() === currentEnemy.genus.toLowerCase()) {
-                // 破盾成功！
                 state = "SPECIES";
                 
-                // UI 變化
+                // UI 切換
                 document.getElementById('shield').style.display = "none";
                 const core = document.getElementById('core');
                 core.style.display = "block";
-                core.innerHTML = `🎯 ${currentEnemy.species} <div class="hint-text">${currentEnemy.hint}</div>`;
                 
                 inputEl.value = "";
                 inputEl.placeholder = `輸入種小名 (${currentEnemy.species.length}字)`;
-                feedback.textContent = "護盾擊破！核心暴露！";
+                
+                statusText.textContent = "核心暴露！";
+                statusText.style.color = "var(--core-red)";
+                
+                feedback.textContent = "護盾擊破！請根據特徵攻擊！";
                 feedback.style.color = "var(--shield-blue)";
+                
+                // 播放音效或震動 (可選)
             }
         } else if (state === "SPECIES") {
             // 比對種名
             if (val.toLowerCase() === currentEnemy.species.toLowerCase()) {
-                // 擊殺成功！
                 score += 100;
                 document.getElementById('score').textContent = score;
                 
                 feedback.textContent = "目標清除！";
                 feedback.style.color = "var(--core-red)";
+                statusText.textContent = "擊殺確認";
                 
-                // 擊殺特效
                 container.classList.add('boom');
                 
                 setTimeout(() => {
                     spawnEnemy();
-                }, 500);
+                }, 400);
             }
+        }
+    }
+
+    // --- 偷看功能 (Peek) ---
+    function setPeek(isPeeking) {
+        const shield = document.getElementById('shield');
+        const core = document.getElementById('core');
+        
+        if (isPeeking) {
+            shield.classList.add('peeking');
+            core.classList.add('peeking');
+            inputEl.style.borderColor = "#555";
+        } else {
+            shield.classList.remove('peeking');
+            core.classList.remove('peeking');
+            inputEl.style.borderColor = "var(--terminal-green)";
         }
     }
 
     // --- 事件監聽 ---
     inputEl.addEventListener('input', checkInput);
 
-    // 鍵盤快捷鍵 (模擬未來 Roguelike 升級)
+    // 處理 TAB 鍵 (偷看)
     document.addEventListener('keydown', (e) => {
-        if (!currentEnemy || state !== "GENUS") return;
-
-        if (e.key === "F1") inputEl.value = "Spodoptera";
-        if (e.key === "F2") inputEl.value = "Bactrocera";
-        if (e.key === "F3") inputEl.value = "Aedes";
+        if (e.key === "Tab") {
+            e.preventDefault(); // 防止切換焦點
+            setPeek(true);
+        }
         
-        checkInput(); // 手動觸發檢查
+        // 快捷鍵模擬
+        if (!currentEnemy || state !== "GENUS") return;
+        if (e.key === "F1") { e.preventDefault(); inputEl.value = "Spodoptera"; checkInput(); }
+        if (e.key === "F2") { e.preventDefault(); inputEl.value = "Bactrocera"; checkInput(); }
+        if (e.key === "F3") { e.preventDefault(); inputEl.value = "Aedes"; checkInput(); }
+    });
+
+    document.addEventListener('keyup', (e) => {
+        if (e.key === "Tab") {
+            setPeek(false);
+        }
     });
 
     // 遊戲開始
     spawnEnemy();
     inputEl.focus();
-
-    // 點擊任意處回到輸入框
     document.onclick = () => inputEl.focus();
 
 </script>
