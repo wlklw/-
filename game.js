@@ -158,16 +158,20 @@ class Enemy {
         this.updatePosition();
     }
 
-    renderLabel() {
+   renderLabel() {
         if (this.isShielded) {
+            // 第一階段：只顯示「中文屬名」 (題目)
+            // 玩家必須看著 "夜盜蛾屬" -> 輸入 "Spodoptera"
             this.el.innerHTML = `
                 <div class="enemy-label">
-                    <div>${this.data.name}</div>
-                    <div class="hidden-text" style="font-size:1.2rem">${this.data.genus}</div>
+                    <div style="font-size:1.1rem; color:#fff; font-weight:bold; padding:5px;">${this.data.屬名}</div>
+                    <div class="hidden-text" style="font-size:1.2rem; color:var(--shield-blue);">${this.data.genus}</div>
                 </div>
                 <div style="font-size:2rem">🛡️</div>
             `;
         } else {
+            // 第二階段：顯示「特徵提示」
+            // 玩家必須看著 "2019入侵..." -> 猜出是秋行軍蟲 -> 輸入 "frugiperda"
             this.el.innerHTML = `
                 <div class="enemy-label">
                     <div style="font-size:0.8rem; color:#aaa">${this.data.hint}</div>
