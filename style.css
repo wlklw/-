@@ -197,3 +197,71 @@ body.peeking .enemy .hidden-text { filter: blur(0px); color: #fff; }
     90% { transform: translate(1px, 2px) rotate(0deg); }
     100% { transform: translate(1px, -2px) rotate(-1deg); }
 }
+/* style.css 新增與修改部分 */
+
+/* ...保留原本的 body, hud, grid 設定... */
+
+/* 建造模式下的輸入框 */
+body.building-mode #sniper-input {
+    border-color: #f1c40f; /* 黃色 */
+    color: #f1c40f;
+}
+body.building-mode .input-label {
+    color: #f1c40f;
+    content: "BUILD MODE (Type Genus to Build)";
+}
+
+/* 塔的樣式 */
+.tower {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    font-size: 1.5rem;
+    position: relative;
+    background: rgba(0,0,0,0.5);
+    border-radius: 5px;
+    box-shadow: 0 0 5px cyan;
+    z-index: 2;
+}
+
+/* 塔的攻擊範圍提示 (滑鼠指上去時顯示) */
+.tower:hover::after {
+    content: '';
+    position: absolute;
+    width: 250%; /* 示意範圍 */
+    height: 250%;
+    border: 1px dashed rgba(255,255,255,0.3);
+    border-radius: 50%;
+    pointer-events: none;
+    z-index: 1;
+}
+
+/* 子彈 */
+.projectile {
+    position: absolute;
+    width: 8px;
+    height: 8px;
+    background: #ffff00;
+    border-radius: 50%;
+    box-shadow: 0 0 5px #ff0;
+    z-index: 10;
+    pointer-events: none;
+    transition: top 0.1s linear, left 0.1s linear;
+}
+
+/* 顯示塔的名字 (滑鼠懸停) */
+.tower-tooltip {
+    position: absolute;
+    bottom: 100%;
+    background: rgba(0,0,0,0.8);
+    color: white;
+    padding: 2px 5px;
+    font-size: 0.6rem;
+    border-radius: 3px;
+    white-space: nowrap;
+    display: none;
+    pointer-events: none;
+}
+.tower:hover .tower-tooltip { display: block; }
