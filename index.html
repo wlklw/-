@@ -3,16 +3,25 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Binomial Sniper: 學名狙擊戰</title>
+    <title>Binomial Sniper: 精準防衛戰</title>
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
 
     <div class="hud">
-        <div class="hud-item">WAVE: <span id="wave-num">1</span></div>
+        <div class="hud-item">STAGE: <span id="stage-num">1</span></div>
+        <div class="hud-item">WAVE: <span id="wave-num">1</span>/5</div>
         <div class="hud-item" style="color:#ff4757">HP: <span id="player-hp">10</span></div>
         <div class="hud-item" style="color:#2ed573">SCORE: <span id="score">0</span></div>
-        <div class="hud-item" style="color:#eccc68">ENERGY: <span id="energy">100</span></div>
+        <div class="hud-item" style="color:#eccc68">ENERGY: <span id="energy">200</span></div>
+    </div>
+
+    <div id="game-overlay" class="game-overlay" style="display:none;">
+        <div class="overlay-content">
+            <h2 id="overlay-title">STAGE CLEAR!</h2>
+            <p id="overlay-desc">新物種已加入生態系，敵人變強了。</p>
+            <button id="next-stage-btn" class="action-btn">進入下一關 (Lv.2)</button>
+        </div>
     </div>
 
     <div class="game-container">
@@ -20,21 +29,18 @@
             <div class="grid-layer" id="grid-layer"></div>
             <div class="enemy-layer" id="enemy-layer"></div>
         </div>
-        
-        <div class="card-bar" id="card-bar">
-            </div>
     </div>
 
     <div class="console-area">
         <div class="input-wrapper">
-            <span class="input-label">COMMAND LINE (Type Genus -> Species)</span>
-            <input type="text" id="sniper-input" autofocus placeholder="等待目標進入射程..." autocomplete="off">
+            <span class="input-label">COMMAND LINE</span>
+            <input type="text" id="sniper-input" autofocus placeholder="輸入 [屬名 種名] 建造專屬防禦塔..." autocomplete="off">
         </div>
         <div class="feedback-msg" id="feedback">系統就緒</div>
 
         <div class="shortcuts">
-            <div><span class="key-tag">TAB</span> 按住偷看答案</div>
-            <div><span class="key-tag">F1</span> Spodoptera | <span class="key-tag">F2</span> Bactrocera</div>
+            <div><span class="key-tag">TAB</span> 偷看答案</div>
+            <div><span class="key-tag">ESC</span> 取消建造</div>
         </div>
     </div>
 
