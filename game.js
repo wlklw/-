@@ -16,12 +16,15 @@ let projectiles = [];
 let frame = 0;
 let score = 0;
 let hp = 10;
-let energy = 150; // 初始能量給多一點方便造塔
-let wave = 1;
+let energy = 200; // 初始能量
+let stage = 1;    // 當前關卡 (Level)
+let waveInStage = 1; // 當前關卡的第幾波 (1-5)
+let isWaveRunning = true; // 是否正在生怪
+let activePests = []; // 目前已解鎖的害蟲列表
 let gameLoopId;
 
 // 建造模式狀態
-let buildingCell = null; // 當前選中的格子 {r, c, el}
+let buildingCell = null; 
 
 // --- DOM ---
 const gridLayer = document.getElementById('grid-layer');
@@ -32,29 +35,29 @@ const feedbackEl = document.getElementById('feedback');
 const hpEl = document.getElementById('player-hp');
 const scoreEl = document.getElementById('score');
 const energyEl = document.getElementById('energy');
+const stageEl = document.getElementById('stage-num');
 const waveEl = document.getElementById('wave-num');
+const overlay = document.getElementById('game-overlay');
+const nextBtn = document.getElementById('next-stage-btn');
 
 // --- 初始化 ---
 function initGame() {
     createGrid();
-    // 移除舊的卡牌生成邏輯，現在不需要卡牌列了
-    document.getElementById('card-bar').innerHTML = `<div style="color:#aaa; font-size:0.8rem; padding:10px;">點擊網格 -> 輸入屬名(Genus) -> 消耗50能量造塔</div>`;
-
+    updatePestPool(); // 初始化怪獸池
+    
     inputEl.addEventListener('input', handleInput);
+    nextBtn.addEventListener('click', startNextStage);
     
     // TAB 偷看
     document.addEventListener('keydown', (e) => {
         if(e.key === "Tab") { e.preventDefault(); document.body.classList.add('peeking'); }
-        // 快捷鍵模擬 (測試用)
-        if(e.key === "F1") { e.preventDefault(); inputEl.value = "Spodoptera"; handleInput(); }
-        if(e.key === "F2") { e.preventDefault(); inputEl.value = "Anastatus"; handleInput(); }
+        if(e.key === "Escape") exitBuildMode();
     });
     document.addEventListener('keyup', (e) => {
         if(e.key === "Tab") document.body.classList.remove('peeking');
-        if(e.key === "Escape") exitBuildMode(); // 按 ESC 退出建造模式
     });
 
-    // 點擊空白處退出建造模式
+    // 點擊空白處退出建造
     document.addEventListener('click', (e) => {
         if(!e.target.closest('.grid-cell') && !e.target.closest('.console-area')) {
             exitBuildMode();
@@ -63,6 +66,30 @@ function initGame() {
 
     inputEl.focus();
     gameLoop();
+}
+
+// 更新當前關卡出現的害蟲 (前5隻 + 每關2隻)
+function updatePestPool() {
+    // Stage 1: index 0~4 (5隻)
+    // Stage 2: index 0~6 (7隻)
+    const count = 5 + (stage - 1) * 2;
+    activePests = PEST_DB.slice(0, count);
+}
+
+// 進入下一關
+function startNextStage() {
+    stage++;
+    waveInStage = 1;
+    isWaveRunning = true;
+    
+    updatePestPool();
+    
+    // UI 更新
+    stageEl.textContent = stage;
+    waveEl.textContent = `${waveInStage}/5`;
+    overlay.style.display = 'none';
+    inputEl.focus();
+    feedbackEl.textContent = `⚠️ STAGE ${stage} 開始！新物種加入！`;
 }
 
 // 建立網格
@@ -80,7 +107,6 @@ function createGrid() {
                 cell.classList.add('path');
                 cell.innerHTML = '·';
             } else {
-                // 點擊格子進入建造模式
                 cell.addEventListener('click', (e) => enterBuildMode(r, c, cell, e));
             }
             gridLayer.appendChild(cell);
@@ -92,135 +118,122 @@ function isPath(r, c) {
     return PATH_COORDS.some(p => p.r === r && p.c === c);
 }
 
-// --- 建造系統 ---
+// --- 建造系統 (修改為全名建造) ---
 
 function enterBuildMode(r, c, cellEl, e) {
     e.stopPropagation();
-    
-    // 如果這裡已經有塔，或者是路徑，就忽略
     if(cellEl.classList.contains('tower-placed') || cellEl.classList.contains('path')) return;
 
-    // 清除之前的選取
     if(buildingCell) buildingCell.el.style.borderColor = "rgba(255,255,255,0.05)";
-
     buildingCell = { r, c, el: cellEl };
     
-    // 視覺回饋
-    cellEl.style.borderColor = "#f1c40f"; // 黃色高亮
+    cellEl.style.borderColor = "#f1c40f";
     document.body.classList.add('building-mode');
-    inputEl.placeholder = "建造模式：輸入屬名 (例如 Anastatus)";
+    
+    inputEl.placeholder = "輸入完整學名 (如 Spodoptera frugiperda) 造塔";
     inputEl.value = "";
     inputEl.focus();
-    feedbackEl.textContent = `已鎖定座標 (${r},${c})，請輸入學名造塔 (消耗50能量)`;
+    feedbackEl.textContent = `鎖定座標 (${r},${c})，輸入「完整學名」建造專屬防禦塔 (消耗50能量)`;
     feedbackEl.style.color = "#f1c40f";
 }
 
 function exitBuildMode() {
-    if(buildingCell) {
-        buildingCell.el.style.borderColor = "rgba(255,255,255,0.05)";
-    }
+    if(buildingCell) buildingCell.el.style.borderColor = "rgba(255,255,255,0.05)";
     buildingCell = null;
     document.body.classList.remove('building-mode');
-    inputEl.placeholder = "狙擊模式：等待目標...";
+    inputEl.placeholder = "輸入 [屬名] 破盾 或 [種名] 擊殺...";
     inputEl.value = "";
-    feedbackEl.textContent = "系統就緒 (狙擊模式)";
+    feedbackEl.textContent = "系統就緒";
     feedbackEl.style.color = "#2ed573";
 }
 
 function buildTower(data) {
     if(energy < 50) {
-        feedbackEl.textContent = "能量不足 (需要 50)！先擊殺敵人獲取能量。";
+        feedbackEl.textContent = "能量不足 (需要 50)！";
         return;
     }
 
     energy -= 50;
     energyEl.textContent = energy;
 
-    // 根據 type 決定塔的素質
-    let stats = getTowerStats(data.type);
+    // 塔的攻擊力隨關卡稍微提升，以免後期打不動
+    let baseDmg = 2; // 基礎傷害
+    if (data.type === 'tank') baseDmg = 5;
+    if (data.type === 'fly') baseDmg = 1;
     
     const tower = {
         r: buildingCell.r,
         c: buildingCell.c,
-        name: data.genus, // 塔的名字
-        icon: getIconByType(data.type),
-        stats: stats,
+        targetSpecies: data.species, // **關鍵：鎖定單一物種**
+        name: data.name,
+        range: 3.5,
+        speed: 30, // 射速 (幀數)
+        dmg: baseDmg + (stage * 0.5), 
         cooldown: 0,
         el: document.createElement('div')
     };
 
     tower.el.className = 'tower';
     tower.el.innerHTML = `
-        ${tower.icon}
-        <div class="tower-tooltip">
-            ${data.name}<br>
-            攻:${stats.dmg} 速:${stats.speed}
-        </div>
+        <div style="font-size:1.5rem">🔫</div>
+        <div class="tower-target-name">專殺:${data.name}</div>
     `;
     
     buildingCell.el.appendChild(tower.el);
     buildingCell.el.classList.add('tower-placed');
-    
     towers.push(tower);
     
-    feedbackEl.textContent = `${data.name} 防禦塔佈署完成！`;
+    feedbackEl.textContent = `[${data.name}] 專屬防禦塔佈署完成！`;
     exitBuildMode();
 }
 
-// 塔的數值平衡 (由你決定)
-function getTowerStats(type) {
-    // speed: 攻擊冷卻幀數 (越小越快)
-    // range: 格子距離
-    // dmg: 傷害
-    switch(type) {
-        case 'fly': return { speed: 30, range: 4, dmg: 10, type: 'rapid' };     // 機槍
-        case 'tank': return { speed: 90, range: 2, dmg: 40, type: 'cannon' };   // 加農砲
-        case 'small': return { speed: 15, range: 1.5, dmg: 5, type: 'flame' };  // 噴火
-        case 'friendly': return { speed: 60, range: 3, dmg: 5, type: 'slow' };  // 緩速塔
-        default: return { speed: 60, range: 3, dmg: 20, type: 'normal' };
-    }
-}
-
-function getIconByType(type) {
-    if(type === 'friendly') return '🧚';
-    if(type === 'tank') return '🛡️';
-    if(type === 'fly') return '🔫';
-    return '⚔️';
-}
-
-// --- 敵人邏輯 ---
+// --- 敵人邏輯 (數值大改) ---
 class Enemy {
     constructor(data) {
         this.data = data;
         this.pathIndex = 0;
         this.progress = 0;
         
-        // **動態難度**：基礎速度很慢，隨 wave 增加
-        // 初始速度係數 0.3 (非常慢)，每波 +0.05
-        let waveFactor = 0.3 + (wave * 0.05); 
-        this.speed = data.speed * waveFactor; 
+        // **速度調整**：固定為原本的 30%
+        this.speed = data.speed * 0.3; 
         
-        this.hp = 100 + (wave * 10); // 血量隨波數增加
-        this.maxHp = this.hp;
+        // **血量公式**：5 + (等級-1)*2
+        this.maxHp = 5 + (stage - 1) * 2;
+        this.hp = this.maxHp;
 
         this.isShielded = true;
         this.isDead = false;
-        this.slowTimer = 0; // 緩速狀態計時
         
         this.el = document.createElement('div');
         this.el.className = 'enemy shielded';
-        this.renderLabel();
         
-        // 血條
-        this.hpBar = document.createElement('div');
-        this.hpBar.style.cssText = "width:100%; height:4px; background:red; margin-top:2px; display:none";
-        this.el.appendChild(this.hpBar);
+        // 血條結構
+        this.hpBarContainer = document.createElement('div');
+        this.hpBarContainer.className = 'hp-bar-container';
+        this.hpBarFill = document.createElement('div');
+        this.hpBarFill.className = 'hp-bar-fill';
+        this.hpText = document.createElement('div');
+        this.hpText.className = 'hp-text';
+        this.updateHpText();
+        
+        this.hpBarContainer.appendChild(this.hpBarFill);
+        this.hpBarContainer.appendChild(this.hpText);
+        
+        this.renderLabel();
+        this.el.appendChild(this.hpBarContainer);
 
         enemyLayer.appendChild(this.el);
         this.updatePosition();
     }
 
+    updateHpText() {
+        this.hpText.textContent = `${Math.ceil(this.hp)}/${this.maxHp}`;
+    }
+
     renderLabel() {
+        // 內容重置時要保留血條，所以先暫存
+        const hpBar = this.hpBarContainer;
+        
         if (this.isShielded) {
             this.el.innerHTML = `
                 <div class="enemy-label">
@@ -239,25 +252,12 @@ class Enemy {
             `;
             this.el.classList.remove('shielded');
             this.el.classList.add('exposed');
-            
-            // 重新加回血條 (因為 innerHTML 重置了)
-            this.el.appendChild(this.hpBar);
-            this.hpBar.style.display = 'block';
         }
+        this.el.appendChild(hpBar);
     }
 
     update() {
-        // 緩速邏輯
-        let currentSpeed = this.speed;
-        if (this.slowTimer > 0) {
-            currentSpeed *= 0.5;
-            this.slowTimer--;
-            this.el.style.filter = "grayscale(100%) brightness(150%)"; // 緩速變白
-        } else {
-            this.el.style.filter = "none";
-        }
-
-        this.progress += currentSpeed;
+        this.progress += this.speed;
         
         if(this.progress >= 100) {
             this.progress = 0;
@@ -276,37 +276,31 @@ class Enemy {
         const cellW = 100 / GRID_COLS;
         const cellH = 100 / GRID_ROWS;
         
-        // 取得絕對座標 (用於子彈追蹤)
         const percentR = current.r + (next.r - current.r) * (this.progress/100);
         const percentC = current.c + (next.c - current.c) * (this.progress/100);
         
         this.el.style.top = `${percentR * cellH + (cellH/2)}%`;
         this.el.style.left = `${percentC * cellW + (cellW/2)}%`;
         
-        // 儲存實際座標供塔追蹤 (0~100 的浮點數)
         this.x = percentC;
         this.y = percentR;
     }
 
-    takeDamage(dmg, type) {
+    takeDamage(dmg) {
         if (this.isDead) return;
         
-        // 護盾狀態下，塔的傷害大幅降低 (強制玩家拼字破盾)
-        if (this.isShielded) dmg *= 0.1; 
-
         this.hp -= dmg;
-        this.hpBar.style.width = `${(this.hp / this.maxHp) * 100}%`;
+        // 更新血條 UI
+        const pct = Math.max(0, (this.hp / this.maxHp) * 100);
+        this.hpBarFill.style.width = `${pct}%`;
+        this.updateHpText();
         
-        // 特殊效果
-        if(type === 'slow') this.slowTimer = 60; // 緩速 1 秒
-
         if (this.hp <= 0) this.die();
     }
 
     breakShield() {
         this.isShielded = false;
         this.renderLabel();
-        // 破盾獎勵
         energy += 10;
         energyEl.textContent = energy;
     }
@@ -315,7 +309,7 @@ class Enemy {
         this.isDead = true;
         this.el.remove();
         score += 100;
-        energy += 30;
+        energy += 20;
         scoreEl.textContent = score;
         energyEl.textContent = energy;
     }
@@ -331,7 +325,7 @@ class Enemy {
     }
 }
 
-// --- 塔防攻擊邏輯 ---
+// --- 塔防攻擊邏輯 (專屬鎖定) ---
 function updateTowers() {
     towers.forEach(tower => {
         if (tower.cooldown > 0) {
@@ -339,21 +333,22 @@ function updateTowers() {
             return;
         }
 
-        // 尋找最近敵人
+        // 尋找目標
         let target = null;
         let minDist = Infinity;
 
-        // 塔的座標
         const tx = tower.c;
         const ty = tower.r;
 
         for (let enemy of enemies) {
-            // 計算距離 (歐幾里得距離)
+            // **關鍵修改**：只攻擊指定物種 (種名符合)
+            if (enemy.data.species !== tower.targetSpecies) continue;
+
             const dx = enemy.x - tx;
             const dy = enemy.y - ty;
             const dist = Math.sqrt(dx*dx + dy*dy);
 
-            if (dist <= tower.stats.range && dist < minDist) {
+            if (dist <= tower.range && dist < minDist) {
                 minDist = dist;
                 target = enemy;
             }
@@ -361,7 +356,7 @@ function updateTowers() {
 
         if (target) {
             shootProjectile(tower, target);
-            tower.cooldown = tower.stats.speed;
+            tower.cooldown = tower.speed;
         }
     });
 }
@@ -371,7 +366,6 @@ function shootProjectile(tower, target) {
     p.className = 'projectile';
     battlefield.appendChild(p);
 
-    // 取得像素座標
     const fieldRect = battlefield.getBoundingClientRect();
     const cellW = fieldRect.width / GRID_COLS;
     const cellH = fieldRect.height / GRID_ROWS;
@@ -379,9 +373,8 @@ function shootProjectile(tower, target) {
     const startX = (tower.c + 0.5) * cellW;
     const startY = (tower.r + 0.5) * cellH;
     
-    // 子彈動畫
     let t = 0;
-    const duration = 20; // 飛行時間 (幀)
+    const duration = 15; 
     
     function move() {
         if (!target || target.isDead) {
@@ -392,7 +385,6 @@ function shootProjectile(tower, target) {
         t++;
         const endX = (target.x + 0.5) * cellW;
         const endY = (target.y + 0.5) * cellH;
-
         const currX = startX + (endX - startX) * (t / duration);
         const currY = startY + (endY - startY) * (t / duration);
 
@@ -401,7 +393,7 @@ function shootProjectile(tower, target) {
 
         if (t >= duration) {
             p.remove();
-            target.takeDamage(tower.stats.dmg, tower.stats.type);
+            target.takeDamage(tower.dmg);
         } else {
             requestAnimationFrame(move);
         }
@@ -409,16 +401,23 @@ function shootProjectile(tower, target) {
     requestAnimationFrame(move);
 }
 
-// --- 輸入處理 (整合狙擊與建造) ---
+// --- 輸入處理 ---
 function handleInput() {
-    const val = inputEl.value.trim().toLowerCase();
+    const rawVal = inputEl.value.trim(); // 區分大小寫可能對建造比較友善，這裡先轉小寫
+    const val = rawVal.toLowerCase();
 
-    // 1. 建造模式
+    // 1. 建造模式 (需要輸入 屬名 + 空白 + 種名)
     if (buildingCell) {
-        // 在資料庫尋找是否有這個屬名
-        const foundData = PEST_DB.find(p => p.genus.toLowerCase() === val);
+        // 比對全名 (Genus + " " + Species)
+        // 使用 activePests (只允許蓋已解鎖的蟲的塔) 還是全部? 建議全部
+        const foundData = PEST_DB.find(p => {
+            const fullName = `${p.genus} ${p.species}`.toLowerCase();
+            return fullName === val;
+        });
+
         if (foundData) {
             buildTower(foundData);
+            inputEl.value = "";
         }
         return;
     }
@@ -436,7 +435,7 @@ function handleInput() {
                 e.breakShield();
             }
         });
-        feedbackEl.textContent = `屬名 ${val} 擊破！`;
+        feedbackEl.textContent = `屬名 ${genusHit.data.genus} 擊破！`;
         feedbackEl.style.color = "cyan";
         inputEl.value = "";
         hit = true;
@@ -447,8 +446,10 @@ function handleInput() {
         const exposedEnemies = enemies.filter(e => !e.isShielded);
         const speciesHit = exposedEnemies.find(e => e.data.species.toLowerCase() === val);
         if (speciesHit) {
-            speciesHit.takeDamage(9999); // 狙擊直接秒殺
-            feedbackEl.textContent = `目標 ${val} 狙殺成功！`;
+            // 玩家手動輸入種名，造成大量傷害 (例如 100)
+            // 這樣高血量的王可能需要打兩次，或者直接秒殺，看你設定
+            speciesHit.takeDamage(100); 
+            feedbackEl.textContent = `命中 ${speciesHit.data.species}！`;
             feedbackEl.style.color = "red";
             inputEl.value = "";
         }
@@ -459,28 +460,46 @@ function handleInput() {
 function gameLoop() {
     frame++;
 
-    // 生成敵人 (隨波數加快生成頻率)
-    // Wave 1: 200幀一隻, Wave 5: 100幀一隻
-    const spawnRate = Math.max(50, 200 - (wave * 20));
-    
-    if(frame % spawnRate === 0) {
-        const data = PEST_DB[Math.floor(Math.random() * PEST_DB.length)];
-        enemies.push(new Enemy(data));
-    }
+    // 生怪邏輯
+    // 只有在 Wave 進行中且 該波還沒生完時才生
+    // 假設每波生 5 + (wave*1) 隻怪
+    if (isWaveRunning) {
+        // 頻率：每 120 幀生一隻 (約2秒)
+        if (frame % 120 === 0) {
+            // 隨機從 activePests 挑一隻
+            const data = activePests[Math.floor(Math.random() * activePests.length)];
+            enemies.push(new Enemy(data));
+        }
 
-    // 波數進展 (每 1000 幀一波)
-    if(frame % 1000 === 0) {
-        wave++;
-        waveEl.textContent = wave;
-        feedbackEl.textContent = `⚠️ WAVE ${wave} STARTED! 敵人加速!`;
+        // 每 1500 幀 (約25秒) 推進一波
+        if (frame % 1500 === 0) {
+            waveInStage++;
+            waveEl.textContent = `${waveInStage}/5`;
+            
+            if (waveInStage > 5) {
+                // 該關卡結束
+                isWaveRunning = false;
+                showNextStageButton();
+            } else {
+                feedbackEl.textContent = `WAVE ${waveInStage} 進攻中...`;
+            }
+        }
     }
 
     enemies.forEach(e => e.update());
     enemies = enemies.filter(e => !e.isDead);
     
-    updateTowers(); // 塔攻擊
+    updateTowers();
 
     gameLoopId = requestAnimationFrame(gameLoop);
+}
+
+function showNextStageButton() {
+    // 顯示過關選單
+    document.getElementById('overlay-title').textContent = `STAGE ${stage} COMPLETE`;
+    document.getElementById('overlay-desc').textContent = `休息一下。下一關將解鎖更多害蟲，敵人血量 +2。`;
+    overlay.style.display = 'flex';
+    nextBtn.textContent = `進入 STAGE ${stage + 1}`;
 }
 
 // 啟動
