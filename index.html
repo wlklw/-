@@ -3,10 +3,26 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Binomial Sniper: 精準防衛戰</title>
+    <title>Binomial Sniper: 戰術重製版</title>
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
+
+    <div id="start-screen" class="game-overlay">
+        <div class="overlay-content start-content">
+            <h1 class="glitch-title">BINOMIAL SNIPER</h1>
+            <div class="mission-brief">
+                <h3>/// TACTICAL UPDATE v2.0 ///</h3>
+                <ul class="instruction-list">
+                    <li><span class="icon">❄️</span> <strong>廣域壓制 (AOE)：</strong> 輸入 <span class="highlight" style="color:var(--shield-blue)">屬名 (Genus)</span>，凍結全場同屬敵人。</li>
+                    <li><span class="icon">🎯</span> <strong>精準狙殺 (Snipe)：</strong> 輸入 <span class="highlight" style="color:var(--core-red)">種小名 (Species)</span>，直接秒殺目標。</li>
+                    <li><span class="icon">🏗️</span> <strong>防禦工事：</strong> 點擊網格 -> 輸入 <span class="highlight" style="color:var(--tower-yellow)">種小名</span> 建造專屬塔。</li>
+                    <li><span class="icon">ℹ️</span> <strong>提示：</strong> 屬名用來控場，種名用來收頭，塔是主要火力。</li>
+                </ul>
+            </div>
+            <button id="start-game-btn" class="action-btn blink">INITIATE SYSTEM [開始任務]</button>
+        </div>
+    </div>
 
     <div class="hud">
         <div class="hud-item">STAGE: <span id="stage-num">1</span></div>
@@ -19,8 +35,8 @@
     <div id="game-overlay" class="game-overlay" style="display:none;">
         <div class="overlay-content">
             <h2 id="overlay-title">STAGE CLEAR!</h2>
-            <p id="overlay-desc">新物種已加入生態系，敵人變強了。</p>
-            <button id="next-stage-btn" class="action-btn">進入下一關 (Lv.2)</button>
+            <p id="overlay-desc">新物種已加入生態系。</p>
+            <button id="next-stage-btn" class="action-btn">進入下一關</button>
         </div>
     </div>
 
@@ -34,12 +50,12 @@
     <div class="console-area">
         <div class="input-wrapper">
             <span class="input-label">COMMAND LINE</span>
-            <input type="text" id="sniper-input" autofocus placeholder="輸入 [屬名 種名] 建造專屬防禦塔..." autocomplete="off">
+            <input type="text" id="sniper-input" autofocus placeholder="輸入 [屬名] 凍結 或 [種名] 擊殺..." autocomplete="off">
         </div>
         <div class="feedback-msg" id="feedback">系統就緒</div>
 
         <div class="shortcuts">
-            <div><span class="key-tag">TAB</span> 偷看答案</div>
+            <div><span class="key-tag">TAB</span> 戰術面罩 (偷看)</div>
             <div><span class="key-tag">ESC</span> 取消建造</div>
         </div>
     </div>
