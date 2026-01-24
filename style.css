@@ -175,36 +175,83 @@ body {
 .enemy-layer {
     position: absolute; top: 0; left: 0;
     width: 100%; height: 100%;
-    pointer-events: none; /* 關鍵：讓點擊穿透 */
+    pointer-events: none;
     z-index: 30;
 }
 
 .enemy {
-    position: absolute; width: 120px;
+    position: absolute; width: 140px;
     transform: translate(-50%, -60%);
     display: flex; flex-direction: column; align-items: center;
     transition: top 0.1s linear, left 0.1s linear;
 }
 
 .enemy-label-box {
-    background: rgba(10, 10, 10, 0.9);
-    padding: 5px 10px; border-radius: 4px;
-    text-align: center; position: relative;
-    backdrop-filter: blur(2px);
+    background: rgba(10, 10, 10, 0.85);
+    padding: 4px;
+    border-radius: 4px;
+    text-align: center;
+    position: relative;
+    border: 1px solid #444;
+    width: 100%;
 }
 
-.enemy.shielded .enemy-label-box { border: 2px solid var(--shield-blue); box-shadow: 0 0 15px var(--shield-blue); }
-.enemy.shielded .main-text { color: var(--shield-blue); font-size: 1.2rem; font-weight: bold; letter-spacing: 1px; }
+/* 屬名標籤 (上方藍色) */
+.genus-tag {
+    font-size: 1rem;
+    font-weight: bold;
+    color: var(--shield-blue);
+    border-bottom: 1px solid #333;
+    padding-bottom: 2px;
+    margin-bottom: 2px;
+    text-transform: capitalize;
+}
 
-.enemy.exposed .enemy-label-box { border: 2px solid var(--core-red); box-shadow: 0 0 20px var(--core-red); animation: shake-hard 0.5s infinite; }
-.enemy.exposed .main-text { color: var(--core-red); font-size: 1.2rem; font-weight: bold; }
+/* 種名標籤 (下方紅色) */
+.species-tag {
+    font-size: 1.1rem;
+    font-weight: bold;
+    color: var(--core-red);
+    text-shadow: 0 0 5px rgba(255, 0, 85, 0.5);
+    text-transform: lowercase;
+}
 
-.sub-text { font-size: 0.7rem; color: #888; margin-bottom: 2px; }
-.hidden-text { filter: blur(6px); transition: filter 0.3s; }
+.cn-name {
+    font-size: 0.7rem;
+    color: #aaa;
+    margin-bottom: 2px;
+}
+
+/* 凍結特效 (被屬名攻擊時) */
+.enemy.frozen .enemy-label-box {
+    border-color: #fff;
+    box-shadow: 0 0 15px #00f3ff;
+    background: rgba(0, 243, 255, 0.3);
+}
+.enemy.frozen .genus-tag, 
+.enemy.frozen .species-tag {
+    color: #fff;
+}
+.enemy.frozen::after {
+    content: '❄️ FROZEN';
+    position: absolute;
+    top: -20px;
+    color: cyan;
+    font-weight: bold;
+    font-size: 0.8rem;
+    text-shadow: 0 0 5px cyan;
+    animation: blink 0.5s infinite;
+}
+
+/* 偷看模式 (模糊效果) */
+.enemy .hidden-text { filter: blur(5px); transition: filter 0.2s; }
 body.peeking .hidden-text { filter: blur(0px); color: white; }
 
+/* 血條 */
 .hp-bar { width: 100%; height: 4px; background: #333; margin-top: 5px; border-radius: 2px; overflow: hidden; }
 .hp-fill { height: 100%; background: linear-gradient(90deg, #ff0055, #ff5e00); transition: width 0.1s; }
+
+@keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
 
 /* --- 控制台 (固定在底部) --- */
 .console-area {
@@ -237,3 +284,88 @@ body.building-mode #sniper-input { border-color: var(--tower-yellow); color: var
 /* --- 動畫 --- */
 @keyframes hover-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
 @keyframes shake-hard { 0% { transform: translate(1px, 1px); } 25% { transform: translate(-2px, 0px); } 50% { transform: translate(-1px, 2px); } 75% { transform: translate(2px, 1px); } 100% { transform: translate(1px, -1px); } }
+
+/* --- 開始畫面專用樣式 --- */
+.start-content {
+    max-width: 600px;
+    background: rgba(5, 10, 15, 0.95);
+    border: 1px solid var(--terminal-green);
+    box-shadow: 0 0 50px rgba(0, 255, 157, 0.2);
+}
+
+.glitch-title {
+    font-size: 3rem;
+    margin: 0 0 20px 0;
+    color: var(--terminal-green);
+    text-shadow: 2px 2px var(--core-red);
+    letter-spacing: 5px;
+    animation: glitch 1s infinite alternate;
+}
+
+.mission-brief {
+    text-align: left;
+    margin-bottom: 30px;
+    padding: 20px;
+    border-top: 1px solid #333;
+    border-bottom: 1px solid #333;
+}
+
+.mission-brief h3 {
+    color: var(--tower-yellow);
+    margin-top: 0;
+    border-bottom: 1px solid var(--tower-yellow);
+    padding-bottom: 5px;
+    margin-bottom: 15px;
+}
+
+.instruction-list {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+}
+
+.instruction-list li {
+    margin-bottom: 15px;
+    font-size: 1.1rem;
+    color: #ccc;
+    display: flex;
+    align-items: center;
+}
+
+.instruction-list .icon {
+    font-size: 1.5rem;
+    margin-right: 15px;
+    width: 30px;
+    text-align: center;
+}
+
+.instruction-list .highlight {
+    color: var(--shield-blue);
+    font-weight: bold;
+    margin: 0 5px;
+}
+
+.instruction-list .key {
+    background: #333;
+    padding: 2px 6px;
+    border-radius: 4px;
+    border: 1px solid #555;
+    color: white;
+    font-size: 0.9rem;
+}
+
+.blink {
+    animation: blink-anim 1s infinite;
+}
+
+@keyframes glitch {
+    0% { text-shadow: 2px 2px var(--core-red); transform: skew(0deg); }
+    20% { text-shadow: -2px -2px var(--shield-blue); transform: skew(-2deg); }
+    40% { text-shadow: 2px -2px var(--core-red); transform: skew(2deg); }
+    100% { text-shadow: -2px 2px var(--shield-blue); transform: skew(0deg); }
+}
+
+@keyframes blink-anim {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.7; }
+}
