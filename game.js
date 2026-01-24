@@ -1,11 +1,10 @@
-// game.js - 邏輯修復版
+// game.js
 
 // --- 遊戲參數 ---
 const GRID_ROWS = 9;
 const GRID_COLS = 15;
 const CELL_SIZE = 60; 
 
-// S型路徑
 const PATH_COORDS = [
     {r:1, c:0}, {r:1, c:1}, {r:1, c:2},
     {r:2, c:2}, {r:3, c:2},
@@ -30,13 +29,12 @@ let energy = 200;
 let stage = 1;
 let waveInStage = 1; 
 let isWaveRunning = true;
+let isGameStarted = false;
 let activePests = [];
 let gameLoopId;
-
-// 建造模式狀態
 let buildingCell = null; 
 
-// --- DOM 抓取 ---
+// --- DOM ---
 const gridLayer = document.getElementById('grid-layer');
 const enemyLayer = document.getElementById('enemy-layer');
 const battlefield = document.getElementById('battlefield');
@@ -49,6 +47,8 @@ const stageEl = document.getElementById('stage-num');
 const waveEl = document.getElementById('wave-num');
 const overlay = document.getElementById('game-overlay');
 const nextBtn = document.getElementById('next-stage-btn');
+const startScreen = document.getElementById('start-screen');
+const startBtn = document.getElementById('start-game-btn');
 
 // --- 初始化 ---
 function initGame() {
@@ -57,8 +57,8 @@ function initGame() {
     
     inputEl.addEventListener('input', handleInput);
     nextBtn.addEventListener('click', startNextStage);
+    startBtn.addEventListener('click', startGame);
     
-    // 按鍵監聽
     document.addEventListener('keydown', (e) => {
         if(e.key === "Tab") { e.preventDefault(); document.body.classList.add('peeking'); }
         if(e.key === "Escape") exitBuildMode();
@@ -67,15 +67,18 @@ function initGame() {
         if(e.key === "Tab") document.body.classList.remove('peeking');
     });
 
-    // 點擊空白處退出建造
     document.addEventListener('click', (e) => {
-        // 如果點擊目標不是格子，也不是控制台，就取消建造
         if(!e.target.closest('.grid-cell') && !e.target.closest('.console-area')) {
             exitBuildMode();
         }
     });
+}
 
+function startGame() {
+    startScreen.style.display = 'none';
+    isGameStarted = true;
     inputEl.focus();
+    feedbackEl.textContent = "系統連線成功。";
     gameLoop();
 }
 
@@ -89,7 +92,6 @@ function startNextStage() {
     waveInStage = 1;
     isWaveRunning = true;
     updatePestPool();
-    
     stageEl.textContent = stage;
     waveEl.textContent = `${waveInStage}/5`;
     overlay.style.display = 'none';
@@ -98,51 +100,38 @@ function startNextStage() {
     feedbackEl.style.color = "var(--terminal-green)";
 }
 
-// 建立網格
 function createGrid() {
     gridLayer.style.display = 'grid';
     gridLayer.style.gridTemplateColumns = `repeat(${GRID_COLS}, ${CELL_SIZE}px)`;
     gridLayer.style.gridTemplateRows = `repeat(${GRID_ROWS}, ${CELL_SIZE}px)`;
-    
     gridLayer.style.width = `${GRID_COLS * CELL_SIZE}px`;
     gridLayer.style.height = `${GRID_ROWS * CELL_SIZE}px`;
-
     gridLayer.innerHTML = ''; 
-
     for(let r=0; r<GRID_ROWS; r++) {
         for(let c=0; c<GRID_COLS; c++) {
             const cell = document.createElement('div');
             cell.classList.add('grid-cell');
-            
-            if(isPath(r, c)) {
-                cell.classList.add('path');
-            } else {
-                cell.addEventListener('click', (e) => enterBuildMode(r, c, cell, e));
-            }
+            if(isPath(r, c)) cell.classList.add('path');
+            else cell.addEventListener('click', (e) => enterBuildMode(r, c, cell, e));
             gridLayer.appendChild(cell);
         }
     }
 }
 
-function isPath(r, c) {
-    return PATH_COORDS.some(p => p.r === r && p.c === c);
-}
+function isPath(r, c) { return PATH_COORDS.some(p => p.r === r && p.c === c); }
 
 // --- 建造系統 ---
-
 function enterBuildMode(r, c, cellEl, e) {
-    e.stopPropagation(); // 防止點擊事件冒泡
+    e.stopPropagation();
+    if (!isGameStarted) return;
     if(cellEl.classList.contains('tower-placed') || cellEl.classList.contains('path')) return;
 
     if(buildingCell) buildingCell.el.classList.remove('build-target');
-    
     buildingCell = { r, c, el: cellEl };
     cellEl.classList.add('build-target');
-    
     document.body.classList.add('building-mode');
     
-    // 簡化：只需輸入種小名
-    inputEl.placeholder = "輸入 [種小名] (如 frugiperda) 造塔";
+    inputEl.placeholder = "輸入 [種小名] (如 invicta) 造塔";
     inputEl.value = "";
     inputEl.focus();
     feedbackEl.textContent = `鎖定 (${r},${c})，輸入「種名」建造專屬塔 (耗能50)`;
@@ -153,7 +142,7 @@ function exitBuildMode() {
     if(buildingCell) buildingCell.el.classList.remove('build-target');
     buildingCell = null;
     document.body.classList.remove('building-mode');
-    inputEl.placeholder = "輸入 [屬名] 破盾 或 [種名] 擊殺...";
+    inputEl.placeholder = "輸入 [屬名] 凍結 或 [種名] 擊殺...";
     inputEl.value = "";
     feedbackEl.textContent = "系統就緒";
     feedbackEl.style.color = "var(--terminal-green)";
@@ -164,7 +153,6 @@ function buildTower(data) {
         feedbackEl.textContent = "能量不足 (需50)!";
         return;
     }
-
     energy -= 50;
     energyEl.textContent = energy;
 
@@ -174,7 +162,6 @@ function buildTower(data) {
     
     let towerIcon = '🔫';
     let towerClass = 'tower'; 
-    
     switch(data.type) {
         case 'fly': towerIcon = '📡'; towerClass += ' aa-tower'; break;
         case 'tank': towerIcon = '💣'; towerClass += ' heavy-tower'; break;
@@ -200,19 +187,17 @@ function buildTower(data) {
         <div class="tower-icon">${towerIcon}</div>
         <div class="tower-target-name">${data.species}</div>
     `;
-    
     const rangePx = tower.range * CELL_SIZE * 2;
     tower.el.style.setProperty('--range-px', `${rangePx}px`);
     
     buildingCell.el.appendChild(tower.el);
     buildingCell.el.classList.add('tower-placed');
     towers.push(tower);
-    
     feedbackEl.textContent = `[${data.name}] 塔佈署完成！`;
     exitBuildMode();
 }
 
-// --- 敵人邏輯 ---
+// --- 敵人邏輯 (更新版) ---
 class Enemy {
     constructor(data) {
         this.data = data;
@@ -221,35 +206,27 @@ class Enemy {
         this.speed = data.speed * 0.3; 
         this.maxHp = 5 + (stage - 1) * 2;
         this.hp = this.maxHp;
-        this.isShielded = true;
         this.isDead = false;
+        this.freezeTimer = 0; // 新增凍結計時器
         
         this.el = document.createElement('div');
-        this.el.className = 'enemy shielded';
+        this.el.className = 'enemy';
         this.render();
-        
         enemyLayer.appendChild(this.el);
         this.updatePosition();
     }
 
     render() {
-        let content = `
+        // 更新：不再有破盾介面，直接顯示雙名
+        // hidden-text 配合 TAB 偷看功能
+        this.el.innerHTML = `
             <div class="enemy-label-box">
-                <div class="sub-text">${this.data.name}</div>
-                <div class="main-text">${this.isShielded ? this.data.屬名 : this.data.hint}</div>
-                <div class="hidden-text" style="font-size:0.9rem">${this.isShielded ? this.data.genus : this.data.species}</div>
+                <div class="cn-name">${this.data.name}</div>
+                <div class="genus-tag hidden-text">${this.data.genus}</div>
+                <div class="species-tag hidden-text">${this.data.species}</div>
             </div>
             <div class="hp-bar"><div class="hp-fill" style="width:100%"></div></div>
         `;
-        this.el.innerHTML = content;
-        
-        if (this.isShielded) {
-            this.el.classList.add('shielded');
-            this.el.classList.remove('exposed');
-        } else {
-            this.el.classList.remove('shielded');
-            this.el.classList.add('exposed');
-        }
     }
 
     updateHpUI() {
@@ -261,6 +238,15 @@ class Enemy {
     }
 
     update() {
+        // 凍結邏輯
+        if (this.freezeTimer > 0) {
+            this.freezeTimer--;
+            this.el.classList.add('frozen');
+            return; // 凍結時不移動
+        } else {
+            this.el.classList.remove('frozen');
+        }
+
         this.progress += this.speed;
         if(this.progress >= 100) {
             this.progress = 0;
@@ -299,10 +285,11 @@ class Enemy {
         if (this.hp <= 0) this.die();
     }
 
-    breakShield() {
-        this.isShielded = false;
-        this.render(); 
-        energy += 10;
+    freeze(frames) {
+        this.freezeTimer = frames; // 設定凍結幀數
+        this.el.classList.add('frozen');
+        // 凍結獎勵 (少量)
+        energy += 5;
         energyEl.textContent = energy;
     }
 
@@ -326,7 +313,7 @@ class Enemy {
     }
 }
 
-// --- 攻擊邏輯 ---
+// --- 攻擊邏輯 (不變) ---
 function updateTowers() {
     towers.forEach(tower => {
         if (tower.cooldown > 0) {
@@ -337,7 +324,6 @@ function updateTowers() {
         let minDist = Infinity;
         const tx = tower.c;
         const ty = tower.r;
-
         for (let enemy of enemies) {
             if (enemy.data.species !== tower.targetSpecies) continue;
             const dx = enemy.x - tx;
@@ -348,7 +334,6 @@ function updateTowers() {
                 target = enemy;
             }
         }
-
         if (target) {
             shootProjectile(tower, target);
             tower.cooldown = tower.speed;
@@ -362,46 +347,31 @@ function shootProjectile(tower, target) {
     if (tower.el.classList.contains('heavy-tower')) p.style.backgroundColor = 'red';
     else if (tower.el.classList.contains('aa-tower')) p.style.backgroundColor = 'yellow';
     else p.style.backgroundColor = 'white';
-
     battlefield.appendChild(p);
-
     const startX = (tower.c + 0.5) * CELL_SIZE;
     const startY = (tower.r + 0.5) * CELL_SIZE;
-    
-    let t = 0;
-    const duration = 12; 
-    
+    let t = 0; const duration = 12; 
     function move() {
-        if (!target || target.isDead) {
-            p.remove();
-            return;
-        }
+        if (!target || target.isDead) { p.remove(); return; }
         t++;
         const endX = (target.x + 0.5) * CELL_SIZE;
         const endY = (target.y + 0.5) * CELL_SIZE;
         const currX = startX + (endX - startX) * (t / duration);
         const currY = startY + (endY - startY) * (t / duration);
-        p.style.left = `${currX}px`;
-        p.style.top = `${currY}px`;
-
-        if (t >= duration) {
-            p.remove();
-            target.takeDamage(tower.dmg);
-        } else {
-            requestAnimationFrame(move);
-        }
+        p.style.left = `${currX}px`; p.style.top = `${currY}px`;
+        if (t >= duration) { p.remove(); target.takeDamage(tower.dmg); } else { requestAnimationFrame(move); }
     }
     requestAnimationFrame(move);
 }
 
-// --- 輸入處理 (修正版) ---
+// --- 輸入處理 (新邏輯：屬名控場、種名擊殺) ---
 function handleInput() {
+    if (!isGameStarted) return;
     const rawVal = inputEl.value.trim();
     const val = rawVal.toLowerCase();
 
-    // 1. 建造模式 (只比對種名，或全名)
+    // 1. 建造模式 (只比對種名)
     if (buildingCell) {
-        // 修正：只要輸入種小名 (Species) 就能造塔，這樣比較快
         const foundData = PEST_DB.find(p => p.species.toLowerCase() === val || `${p.genus} ${p.species}`.toLowerCase() === val);
         if (foundData) {
             buildTower(foundData);
@@ -410,32 +380,31 @@ function handleInput() {
         return;
     }
 
-    // 2. 狙擊模式 (同步偵測屬名與種名)
+    // 2. 狙擊模式
     let actionTaken = false;
 
-    // A. 檢查屬名 (破盾) - 檢查所有有盾的敵人
-    const shieldedEnemies = enemies.filter(e => e.isShielded);
-    const genusMatches = shieldedEnemies.filter(e => e.data.genus.toLowerCase() === val);
+    // A. 屬名控場 (GENUS -> FREEZE ALL)
+    // 檢查場上所有符合該屬名的敵人
+    const genusMatches = enemies.filter(e => e.data.genus.toLowerCase() === val);
     
     if (genusMatches.length > 0) {
-        genusMatches.forEach(e => e.breakShield());
-        feedbackEl.textContent = `屬名 ${val} 擊破 ${genusMatches.length} 個護盾！`;
+        genusMatches.forEach(e => e.freeze(180)); // 凍結 3 秒 (60fps * 3)
+        feedbackEl.textContent = `廣域壓制：${genusMatches.length} 個目標凍結！`;
         feedbackEl.style.color = "var(--shield-blue)";
         actionTaken = true;
     }
 
-    // B. 檢查種名 (擊殺) - 檢查所有已破盾的敵人
-    const exposedEnemies = enemies.filter(e => !e.isShielded);
-    const speciesMatches = exposedEnemies.filter(e => e.data.species.toLowerCase() === val);
+    // B. 種名擊殺 (SPECIES -> KILL)
+    // 檢查場上符合該種名的敵人 (可能有多隻，全部攻擊)
+    const speciesMatches = enemies.filter(e => e.data.species.toLowerCase() === val);
     
     if (speciesMatches.length > 0) {
-        speciesMatches.forEach(e => e.takeDamage(100));
-        feedbackEl.textContent = `命中目標 ${val}！`;
+        speciesMatches.forEach(e => e.takeDamage(999)); // 秒殺傷害
+        feedbackEl.textContent = `目標 ${val} 已確認擊殺！`;
         feedbackEl.style.color = "var(--core-red)";
         actionTaken = true;
     }
 
-    // 如果有執行動作，才清空輸入框
     if (actionTaken) {
         inputEl.value = "";
     }
@@ -443,6 +412,7 @@ function handleInput() {
 
 // --- Loop ---
 function gameLoop() {
+    if (!isGameStarted) return;
     frame++;
     if (isWaveRunning) {
         if (frame % 150 === 0) {
