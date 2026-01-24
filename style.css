@@ -1,6 +1,5 @@
-/* style.css - 自動縮放修復版 */
+/* style.css - 最終完整版 (自動縮放 + 隱藏答案 + 霓虹戰術風) */
 
-/* ... 保留 root 和 body 設定 ... */
 :root {
     --bg-color: #050505;
     --grid-line: rgba(46, 213, 115, 0.1);
@@ -23,11 +22,15 @@ body {
     height: 100vh;
     margin: 0;
     overflow: hidden; /* 禁止捲動 */
+    background-image: 
+        linear-gradient(rgba(0, 255, 157, 0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0, 255, 157, 0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
 }
 
 /* --- HUD (頂部) --- */
 .hud {
-    flex: 0 0 60px; /* 固定高度 */
+    flex: 0 0 60px;
     width: 100%;
     background: var(--ui-bg);
     border-bottom: 2px solid var(--terminal-green);
@@ -37,6 +40,7 @@ body {
     font-size: 1.2rem;
     font-weight: bold;
     z-index: 50;
+    box-shadow: 0 0 20px rgba(0, 255, 157, 0.2);
 }
 .hud-item {
     padding: 5px 15px;
@@ -45,27 +49,24 @@ body {
     background: rgba(0,0,0,0.3);
 }
 
-/* --- 遊戲主容器 (中間) --- */
+/* --- 遊戲主容器 (自動縮放核心) --- */
 .game-container {
-    flex: 1; /* 吃掉剩餘空間 */
+    flex: 1;
     width: 100%;
     position: relative;
     display: flex;
     justify-content: center;
     align-items: center;
-    overflow: hidden; /* 重要：超出範圍隱藏 */
+    overflow: hidden;
     background: radial-gradient(circle at center, #1a233a 0%, #000 80%);
 }
 
-/* --- 戰場 (將由 JS 控制縮放) --- */
+/* --- 戰場 --- */
 .battlefield {
-    /* 移除 rotateX，改用平面，或僅輕微傾斜，避免點擊位移 */
-    /* transform: rotateX(10deg); 暫時移除以確保點擊精準 */
     position: relative;
     box-shadow: 0 0 50px rgba(0,0,0,0.8);
     background: #111;
     border: 4px solid #333;
-    /* 縮放中心設為正中間 */
     transform-origin: center center;
     z-index: 10;
 }
@@ -86,6 +87,10 @@ body {
     border-color: rgba(46, 213, 115, 0.2);
     cursor: default;
 }
+.grid-cell.path::after {
+    content: ''; position: absolute; width: 20%; height: 20%;
+    background: rgba(46, 213, 115, 0.3); border-radius: 50%;
+}
 
 /* 建造高亮 */
 .grid-cell.build-target {
@@ -95,12 +100,53 @@ body {
     animation: pulse-build 0.8s infinite alternate;
 }
 
-/* --- 塔與敵人 (保留原樣) --- */
+/* --- 塔 (Tower) --- */
+.grid-cell.tower-placed { 
+    z-index: 20; 
+    background: radial-gradient(circle, #333 0%, #000 100%);
+    border: 1px solid #555; 
+    cursor: default; 
+}
+
 .tower { width: 100%; height: 100%; position: relative; display: flex; justify-content: center; align-items: center; }
-.tower-icon { font-size: 2rem; z-index: 2; filter: drop-shadow(0 2px 5px black); }
-.tower-target-name { position: absolute; top: -15px; background: black; color: white; border: 1px solid currentColor; font-size: 0.6rem; padding: 1px 3px; z-index: 10; pointer-events: none; opacity: 0; transition: opacity 0.2s; white-space: nowrap; }
+
+/* 塔底座光環 */
+.tower::before {
+    content: ''; position: absolute; bottom: 5px;
+    width: 80%; height: 20%;
+    background: rgba(0,0,0,0.5); border-radius: 50%;
+    box-shadow: 0 0 10px currentColor; z-index: 1;
+}
+
+.tower-icon { 
+    font-size: 2.2rem; 
+    z-index: 2; 
+    filter: drop-shadow(0 5px 5px rgba(0,0,0,0.8)); 
+    animation: hover-float 2s ease-in-out infinite; 
+}
+
+/* 塔的攻擊範圍指示器 (使用 JS 傳入的變數) */
+.tower:hover::after {
+    content: '';
+    position: absolute;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    width: var(--range-px); /* 關鍵：由 JS 控制大小 */
+    height: var(--range-px);
+    border: 1px dashed rgba(255, 255, 0, 0.5);
+    background: rgba(255, 255, 0, 0.05);
+    border-radius: 50%;
+    pointer-events: none;
+    z-index: 100;
+}
+
+.tower-target-name { 
+    position: absolute; top: -15px; 
+    background: black; color: white; border: 1px solid currentColor; 
+    font-size: 0.6rem; padding: 1px 3px; z-index: 10; 
+    pointer-events: none; opacity: 0; transition: opacity 0.2s; white-space: nowrap; 
+}
 .tower:hover .tower-target-name { opacity: 1; top: -25px; }
-.grid-cell.tower-placed { z-index: 20; background: rgba(0,0,0,0.5); border: 1px solid #555; cursor: default; }
 
 .aa-tower { color: #f1c40f; }
 .heavy-tower { color: #e74c3c; }
@@ -108,36 +154,97 @@ body {
 .spray-tower { color: #3498db; }
 .magic-tower { color: #9b59b6; }
 
+/* --- 敵人 (Enemy) - 隱藏文字核心區 --- */
 .enemy-layer { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 30; }
-.enemy { position: absolute; width: 120px; transform: translate(-50%, -60%); display: flex; flex-direction: column; align-items: center; transition: top 0.1s linear, left 0.1s linear; }
-.enemy-label-box { background: rgba(10, 10, 10, 0.85); padding: 4px; border-radius: 4px; text-align: center; border: 1px solid #444; width: 100%; }
+
+.enemy { 
+    position: absolute; width: 140px; 
+    transform: translate(-50%, -60%); 
+    display: flex; flex-direction: column; align-items: center; 
+    transition: top 0.1s linear, left 0.1s linear; 
+}
+
+.enemy-label-box { 
+    background: rgba(10, 10, 10, 0.9); 
+    padding: 5px; 
+    border-radius: 4px; 
+    text-align: center; 
+    border: 1px solid #444; 
+    width: 130px; /* 加寬以容納文字 */
+    box-shadow: 0 4px 10px rgba(0,0,0,0.5);
+}
+
+.cn-name {
+    font-size: 1rem;
+    color: #fff;
+    font-weight: bold;
+    border-bottom: 1px solid #555;
+    margin-bottom: 4px;
+    padding-bottom: 2px;
+}
+
+/* 隱藏文字特效 */
+.hidden-text {
+    font-family: 'Consolas', monospace;
+    background: #222;
+    color: transparent; /* 文字透明 */
+    text-shadow: 0 0 8px rgba(255, 255, 255, 0.5); /* 模糊光暈 */
+    border-radius: 2px;
+    margin: 2px 0;
+    font-size: 0.9rem;
+    transition: all 0.2s;
+}
+
+.genus-tag { border: 1px solid var(--shield-blue); }
+.species-tag { border: 1px solid var(--core-red); }
+
+/* 偷看模式 (按住 TAB) */
+body.peeking .hidden-text {
+    color: white;
+    text-shadow: none;
+    background: transparent;
+}
+body.peeking .genus-tag { color: var(--shield-blue); }
+body.peeking .species-tag { color: var(--core-red); }
+
+/* 凍結特效 */
 .enemy.frozen .enemy-label-box { border-color: cyan; box-shadow: 0 0 10px cyan; background: rgba(0, 255, 255, 0.2); }
-.genus-tag { font-size: 1rem; color: var(--shield-blue); font-weight: bold; border-bottom: 1px solid #333; }
-.species-tag { font-size: 1.1rem; color: var(--core-red); font-weight: bold; }
-.cn-name { font-size: 0.7rem; color: #aaa; }
-.hp-bar { width: 100%; height: 4px; background: #333; margin-top: 4px; }
+.enemy.frozen::after {
+    content: '❄️'; position: absolute; top: -20px; 
+    left: 50%; transform: translateX(-50%); 
+    text-shadow: 0 0 10px cyan;
+}
+
+.hp-bar { width: 100%; height: 4px; background: #333; margin-top: 5px; border-radius: 2px; overflow: hidden; }
 .hp-fill { height: 100%; background: linear-gradient(90deg, #ff0055, #ff5e00); transition: width 0.1s; }
-.projectile { position: absolute; width: 6px; height: 6px; background: #fff; border-radius: 50%; z-index: 15; pointer-events: none; box-shadow: 0 0 5px #fff; }
+
+.projectile { 
+    position: absolute; width: 6px; height: 6px; 
+    background: #fff; border-radius: 50%; 
+    z-index: 15; pointer-events: none; 
+    box-shadow: 0 0 5px #fff; 
+}
 
 /* --- 控制台 (底部) --- */
 .console-area {
-    flex: 0 0 140px; /* 固定高度 */
+    flex: 0 0 140px; 
     width: 100%;
     background: var(--ui-bg);
     border-top: 4px solid var(--ui-border);
     display: flex; flex-direction: column; align-items: center; justify-content: center;
     padding: 10px; z-index: 100;
 }
-.input-wrapper { width: 60%; }
+.input-wrapper { width: 60%; position: relative;}
 #sniper-input { width: 100%; background: rgba(0,0,0,0.5); border: 2px solid var(--terminal-green); color: white; font-size: 1.5rem; text-align: center; padding: 8px; border-radius: 5px; outline: none; }
-body.building-mode #sniper-input { border-color: var(--tower-yellow); color: var(--tower-yellow); }
-.feedback-msg { margin-top: 5px; height: 20px; }
+#sniper-input:focus { box-shadow: 0 0 15px var(--terminal-green); background: rgba(0, 255, 157, 0.05); }
+body.building-mode #sniper-input { border-color: var(--tower-yellow); color: var(--tower-yellow); box-shadow: 0 0 20px var(--tower-yellow); }
+.feedback-msg { margin-top: 5px; height: 20px; text-shadow: 0 0 5px currentColor; }
 .shortcuts { margin-top: 5px; font-size: 0.8rem; color: #666; display: flex; gap: 10px; }
 .key-tag { background: #333; padding: 2px 5px; border-radius: 3px; color: #ddd; }
 
-/* --- 遮罩層 --- */
-.game-overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.9); z-index: 200; display: flex; justify-content: center; align-items: center; }
-.start-content { max-width: 600px; padding: 30px; border: 1px solid var(--terminal-green); background: #111; text-align: center; }
+/* --- 遮罩層 (說明畫面) --- */
+.game-overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.9); z-index: 200; display: flex; justify-content: center; align-items: center; backdrop-filter: blur(5px); }
+.start-content { max-width: 600px; padding: 30px; border: 1px solid var(--terminal-green); background: #111; text-align: center; box-shadow: 0 0 50px rgba(0, 255, 157, 0.2); }
 .mission-brief { text-align: left; border-top: 1px solid #333; border-bottom: 1px solid #333; padding: 20px 0; margin: 20px 0; }
 .instruction-list { list-style: none; padding: 0; }
 .instruction-list li { margin-bottom: 10px; color: #ccc; display: flex; align-items: center; }
@@ -145,6 +252,11 @@ body.building-mode #sniper-input { border-color: var(--tower-yellow); color: var
 .highlight { font-weight: bold; margin: 0 5px; }
 .action-btn { background: var(--terminal-green); color: black; border: none; padding: 10px 20px; font-size: 1.2rem; font-weight: bold; cursor: pointer; }
 .action-btn:hover { background: white; }
-.glitch-title { font-size: 3rem; color: var(--terminal-green); margin: 0; animation: glitch 2s infinite; }
-@keyframes glitch { 0% { text-shadow: 2px 2px red; } 50% { text-shadow: -2px -2px blue; } 100% { text-shadow: 2px 2px red; } }
+.glitch-title { font-size: 3rem; color: var(--terminal-green); margin: 0; animation: glitch 2s infinite; letter-spacing: 5px; text-shadow: 2px 2px var(--core-red); }
+
+/* --- 動畫 --- */
+@keyframes glitch { 0% { text-shadow: 2px 2px var(--core-red); transform: skew(0deg); } 20% { text-shadow: -2px -2px var(--shield-blue); transform: skew(-2deg); } 40% { text-shadow: 2px -2px var(--core-red); transform: skew(2deg); } 100% { text-shadow: -2px 2px var(--shield-blue); transform: skew(0deg); } }
 @keyframes pulse-build { from { opacity: 0.6; } to { opacity: 1; } }
+@keyframes hover-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+.blink { animation: blink-anim 1s infinite; }
+@keyframes blink-anim { 0%, 100% { opacity: 1; } 50% { opacity: 0.7; } }
