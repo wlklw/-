@@ -1,4 +1,4 @@
-// game.js
+// game.js - 自動縮放修復版
 
 // --- 遊戲參數 ---
 const GRID_ROWS = 9;
@@ -38,6 +38,7 @@ let buildingCell = null;
 const gridLayer = document.getElementById('grid-layer');
 const enemyLayer = document.getElementById('enemy-layer');
 const battlefield = document.getElementById('battlefield');
+const gameContainer = document.querySelector('.game-container'); // 抓取容器以計算縮放
 const inputEl = document.getElementById('sniper-input');
 const feedbackEl = document.getElementById('feedback');
 const hpEl = document.getElementById('player-hp');
@@ -54,6 +55,10 @@ const startBtn = document.getElementById('start-game-btn');
 function initGame() {
     createGrid();
     updatePestPool();
+    resizeGame(); // 初始縮放
+    
+    // 監聽視窗變動，自動調整大小
+    window.addEventListener('resize', resizeGame);
     
     inputEl.addEventListener('input', handleInput);
     nextBtn.addEventListener('click', startNextStage);
@@ -72,6 +77,28 @@ function initGame() {
             exitBuildMode();
         }
     });
+}
+
+// *** 關鍵新增：自動縮放函式 ***
+function resizeGame() {
+    // 取得容器目前的可用空間
+    const containerWidth = gameContainer.clientWidth;
+    const containerHeight = gameContainer.clientHeight;
+    
+    // 地圖的實際像素大小
+    const mapWidth = GRID_COLS * CELL_SIZE;
+    const mapHeight = GRID_ROWS * CELL_SIZE;
+    
+    // 預留一些邊距 (padding)
+    const padding = 40;
+    
+    // 計算縮放比例 (取寬或高中較小的那個比例)
+    const scaleX = (containerWidth - padding) / mapWidth;
+    const scaleY = (containerHeight - padding) / mapHeight;
+    const scale = Math.min(scaleX, scaleY, 1); // 1表示不放大，只縮小
+    
+    // 套用縮放
+    battlefield.style.transform = `scale(${scale})`;
 }
 
 function startGame() {
@@ -131,7 +158,7 @@ function enterBuildMode(r, c, cellEl, e) {
     cellEl.classList.add('build-target');
     document.body.classList.add('building-mode');
     
-    inputEl.placeholder = "輸入 [種小名] (如 invicta) 造塔";
+    inputEl.placeholder = "輸入 [種小名] (如 frugiperda) 造塔";
     inputEl.value = "";
     inputEl.focus();
     feedbackEl.textContent = `鎖定 (${r},${c})，輸入「種名」建造專屬塔 (耗能50)`;
@@ -197,7 +224,7 @@ function buildTower(data) {
     exitBuildMode();
 }
 
-// --- 敵人邏輯 (更新版) ---
+// --- 敵人邏輯 ---
 class Enemy {
     constructor(data) {
         this.data = data;
@@ -207,7 +234,7 @@ class Enemy {
         this.maxHp = 5 + (stage - 1) * 2;
         this.hp = this.maxHp;
         this.isDead = false;
-        this.freezeTimer = 0; // 新增凍結計時器
+        this.freezeTimer = 0;
         
         this.el = document.createElement('div');
         this.el.className = 'enemy';
@@ -217,8 +244,6 @@ class Enemy {
     }
 
     render() {
-        // 更新：不再有破盾介面，直接顯示雙名
-        // hidden-text 配合 TAB 偷看功能
         this.el.innerHTML = `
             <div class="enemy-label-box">
                 <div class="cn-name">${this.data.name}</div>
@@ -238,11 +263,10 @@ class Enemy {
     }
 
     update() {
-        // 凍結邏輯
         if (this.freezeTimer > 0) {
             this.freezeTimer--;
             this.el.classList.add('frozen');
-            return; // 凍結時不移動
+            return;
         } else {
             this.el.classList.remove('frozen');
         }
@@ -286,9 +310,8 @@ class Enemy {
     }
 
     freeze(frames) {
-        this.freezeTimer = frames; // 設定凍結幀數
+        this.freezeTimer = frames;
         this.el.classList.add('frozen');
-        // 凍結獎勵 (少量)
         energy += 5;
         energyEl.textContent = energy;
     }
@@ -313,7 +336,7 @@ class Enemy {
     }
 }
 
-// --- 攻擊邏輯 (不變) ---
+// --- 攻擊邏輯 ---
 function updateTowers() {
     towers.forEach(tower => {
         if (tower.cooldown > 0) {
@@ -364,14 +387,14 @@ function shootProjectile(tower, target) {
     requestAnimationFrame(move);
 }
 
-// --- 輸入處理 (新邏輯：屬名控場、種名擊殺) ---
+// --- 輸入處理 ---
 function handleInput() {
     if (!isGameStarted) return;
     const rawVal = inputEl.value.trim();
     const val = rawVal.toLowerCase();
 
-    // 1. 建造模式 (只比對種名)
     if (buildingCell) {
+        // 建造模式：檢查種名 (species) 或 全名
         const foundData = PEST_DB.find(p => p.species.toLowerCase() === val || `${p.genus} ${p.species}`.toLowerCase() === val);
         if (foundData) {
             buildTower(foundData);
@@ -380,34 +403,25 @@ function handleInput() {
         return;
     }
 
-    // 2. 狙擊模式
     let actionTaken = false;
-
-    // A. 屬名控場 (GENUS -> FREEZE ALL)
-    // 檢查場上所有符合該屬名的敵人
+    // 屬名控場
     const genusMatches = enemies.filter(e => e.data.genus.toLowerCase() === val);
-    
     if (genusMatches.length > 0) {
-        genusMatches.forEach(e => e.freeze(180)); // 凍結 3 秒 (60fps * 3)
+        genusMatches.forEach(e => e.freeze(180));
         feedbackEl.textContent = `廣域壓制：${genusMatches.length} 個目標凍結！`;
         feedbackEl.style.color = "var(--shield-blue)";
         actionTaken = true;
     }
-
-    // B. 種名擊殺 (SPECIES -> KILL)
-    // 檢查場上符合該種名的敵人 (可能有多隻，全部攻擊)
+    // 種名擊殺
     const speciesMatches = enemies.filter(e => e.data.species.toLowerCase() === val);
-    
     if (speciesMatches.length > 0) {
-        speciesMatches.forEach(e => e.takeDamage(999)); // 秒殺傷害
+        speciesMatches.forEach(e => e.takeDamage(999));
         feedbackEl.textContent = `目標 ${val} 已確認擊殺！`;
         feedbackEl.style.color = "var(--core-red)";
         actionTaken = true;
     }
 
-    if (actionTaken) {
-        inputEl.value = "";
-    }
+    if (actionTaken) inputEl.value = "";
 }
 
 // --- Loop ---
