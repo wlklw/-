@@ -1,11 +1,11 @@
-// game.js
+// game.js - 邏輯修復版
 
 // --- 遊戲參數 ---
 const GRID_ROWS = 9;
 const GRID_COLS = 15;
-const CELL_SIZE = 60; // 每個格子 60px
+const CELL_SIZE = 60; 
 
-// 長 S 型路徑
+// S型路徑
 const PATH_COORDS = [
     {r:1, c:0}, {r:1, c:1}, {r:1, c:2},
     {r:2, c:2}, {r:3, c:2},
@@ -80,7 +80,6 @@ function initGame() {
 }
 
 function updatePestPool() {
-    // 每一關增加 2 隻新蟲
     const count = 5 + (stage - 1) * 2;
     activePests = PEST_DB.slice(0, count);
 }
@@ -99,18 +98,16 @@ function startNextStage() {
     feedbackEl.style.color = "var(--terminal-green)";
 }
 
-// 建立網格 (修正版)
+// 建立網格
 function createGrid() {
-    // 設定網格佈局
     gridLayer.style.display = 'grid';
     gridLayer.style.gridTemplateColumns = `repeat(${GRID_COLS}, ${CELL_SIZE}px)`;
     gridLayer.style.gridTemplateRows = `repeat(${GRID_ROWS}, ${CELL_SIZE}px)`;
     
-    // 設定 gridLayer 總大小，確保置中
     gridLayer.style.width = `${GRID_COLS * CELL_SIZE}px`;
     gridLayer.style.height = `${GRID_ROWS * CELL_SIZE}px`;
 
-    gridLayer.innerHTML = ''; // 清空舊的
+    gridLayer.innerHTML = ''; 
 
     for(let r=0; r<GRID_ROWS; r++) {
         for(let c=0; c<GRID_COLS; c++) {
@@ -134,10 +131,9 @@ function isPath(r, c) {
 // --- 建造系統 ---
 
 function enterBuildMode(r, c, cellEl, e) {
-    e.stopPropagation();
+    e.stopPropagation(); // 防止點擊事件冒泡
     if(cellEl.classList.contains('tower-placed') || cellEl.classList.contains('path')) return;
 
-    // 清除舊選取
     if(buildingCell) buildingCell.el.classList.remove('build-target');
     
     buildingCell = { r, c, el: cellEl };
@@ -145,10 +141,11 @@ function enterBuildMode(r, c, cellEl, e) {
     
     document.body.classList.add('building-mode');
     
-    inputEl.placeholder = "輸入完整學名 (如 Spodoptera frugiperda) 造塔";
+    // 簡化：只需輸入種小名
+    inputEl.placeholder = "輸入 [種小名] (如 frugiperda) 造塔";
     inputEl.value = "";
     inputEl.focus();
-    feedbackEl.textContent = `鎖定 (${r},${c})，輸入「屬名+種名」建造專屬塔 (耗能50)`;
+    feedbackEl.textContent = `鎖定 (${r},${c})，輸入「種名」建造專屬塔 (耗能50)`;
     feedbackEl.style.color = "var(--tower-yellow)";
 }
 
@@ -156,7 +153,7 @@ function exitBuildMode() {
     if(buildingCell) buildingCell.el.classList.remove('build-target');
     buildingCell = null;
     document.body.classList.remove('building-mode');
-    inputEl.placeholder = "輸入屬名破盾...";
+    inputEl.placeholder = "輸入 [屬名] 破盾 或 [種名] 擊殺...";
     inputEl.value = "";
     feedbackEl.textContent = "系統就緒";
     feedbackEl.style.color = "var(--terminal-green)";
@@ -175,9 +172,8 @@ function buildTower(data) {
     if (data.type === 'tank') baseDmg = 5;
     if (data.type === 'fly') baseDmg = 1;
     
-    // --- 塔的美術設定 ---
     let towerIcon = '🔫';
-    let towerClass = 'tower'; // 基礎 class
+    let towerClass = 'tower'; 
     
     switch(data.type) {
         case 'fly': towerIcon = '📡'; towerClass += ' aa-tower'; break;
@@ -205,7 +201,6 @@ function buildTower(data) {
         <div class="tower-target-name">${data.species}</div>
     `;
     
-    // 設定範圍變數供 CSS 使用 (像素值)
     const rangePx = tower.range * CELL_SIZE * 2;
     tower.el.style.setProperty('--range-px', `${rangePx}px`);
     
@@ -217,7 +212,7 @@ function buildTower(data) {
     exitBuildMode();
 }
 
-// --- 敵人邏輯 (Class) ---
+// --- 敵人邏輯 ---
 class Enemy {
     constructor(data) {
         this.data = data;
@@ -238,7 +233,6 @@ class Enemy {
     }
 
     render() {
-        // 使用 CSS Grid 或 Flex 重新組織內容
         let content = `
             <div class="enemy-label-box">
                 <div class="sub-text">${this.data.name}</div>
@@ -249,7 +243,6 @@ class Enemy {
         `;
         this.el.innerHTML = content;
         
-        // 更新狀態 class
         if (this.isShielded) {
             this.el.classList.add('shielded');
             this.el.classList.remove('exposed');
@@ -308,7 +301,7 @@ class Enemy {
 
     breakShield() {
         this.isShielded = false;
-        this.render(); // 重新渲染標籤
+        this.render(); 
         energy += 10;
         energyEl.textContent = energy;
     }
@@ -366,7 +359,6 @@ function updateTowers() {
 function shootProjectile(tower, target) {
     const p = document.createElement('div');
     p.className = 'projectile';
-    // 依據塔的類型改變子彈顏色
     if (tower.el.classList.contains('heavy-tower')) p.style.backgroundColor = 'red';
     else if (tower.el.classList.contains('aa-tower')) p.style.backgroundColor = 'yellow';
     else p.style.backgroundColor = 'white';
@@ -377,7 +369,7 @@ function shootProjectile(tower, target) {
     const startY = (tower.r + 0.5) * CELL_SIZE;
     
     let t = 0;
-    const duration = 12; // 飛行時間
+    const duration = 12; 
     
     function move() {
         if (!target || target.isDead) {
@@ -402,15 +394,15 @@ function shootProjectile(tower, target) {
     requestAnimationFrame(move);
 }
 
-// --- 輸入處理 ---
+// --- 輸入處理 (修正版) ---
 function handleInput() {
     const rawVal = inputEl.value.trim();
-    // 允許全小寫輸入
     const val = rawVal.toLowerCase();
 
-    // 1. 建造模式
+    // 1. 建造模式 (只比對種名，或全名)
     if (buildingCell) {
-        const foundData = PEST_DB.find(p => `${p.genus} ${p.species}`.toLowerCase() === val);
+        // 修正：只要輸入種小名 (Species) 就能造塔，這樣比較快
+        const foundData = PEST_DB.find(p => p.species.toLowerCase() === val || `${p.genus} ${p.species}`.toLowerCase() === val);
         if (foundData) {
             buildTower(foundData);
             inputEl.value = "";
@@ -418,30 +410,34 @@ function handleInput() {
         return;
     }
 
-    // 2. 狙擊模式
-    let hit = false;
+    // 2. 狙擊模式 (同步偵測屬名與種名)
+    let actionTaken = false;
+
+    // A. 檢查屬名 (破盾) - 檢查所有有盾的敵人
     const shieldedEnemies = enemies.filter(e => e.isShielded);
-    const genusHit = shieldedEnemies.find(e => e.data.genus.toLowerCase() === val);
+    const genusMatches = shieldedEnemies.filter(e => e.data.genus.toLowerCase() === val);
     
-    if (genusHit) {
-        enemies.forEach(e => {
-            if(e.isShielded && e.data.genus.toLowerCase() === val) e.breakShield();
-        });
-        feedbackEl.textContent = `屬名 ${genusHit.data.genus} 擊破！`;
+    if (genusMatches.length > 0) {
+        genusMatches.forEach(e => e.breakShield());
+        feedbackEl.textContent = `屬名 ${val} 擊破 ${genusMatches.length} 個護盾！`;
         feedbackEl.style.color = "var(--shield-blue)";
-        inputEl.value = "";
-        hit = true;
+        actionTaken = true;
     }
 
-    if (!hit) {
-        const exposedEnemies = enemies.filter(e => !e.isShielded);
-        const speciesHit = exposedEnemies.find(e => e.data.species.toLowerCase() === val);
-        if (speciesHit) {
-            speciesHit.takeDamage(100); 
-            feedbackEl.textContent = `命中 ${speciesHit.data.species}！`;
-            feedbackEl.style.color = "var(--core-red)";
-            inputEl.value = "";
-        }
+    // B. 檢查種名 (擊殺) - 檢查所有已破盾的敵人
+    const exposedEnemies = enemies.filter(e => !e.isShielded);
+    const speciesMatches = exposedEnemies.filter(e => e.data.species.toLowerCase() === val);
+    
+    if (speciesMatches.length > 0) {
+        speciesMatches.forEach(e => e.takeDamage(100));
+        feedbackEl.textContent = `命中目標 ${val}！`;
+        feedbackEl.style.color = "var(--core-red)";
+        actionTaken = true;
+    }
+
+    // 如果有執行動作，才清空輸入框
+    if (actionTaken) {
+        inputEl.value = "";
     }
 }
 
@@ -449,12 +445,10 @@ function handleInput() {
 function gameLoop() {
     frame++;
     if (isWaveRunning) {
-        // 每 150 幀生一隻 (約2.5秒)
         if (frame % 150 === 0) {
             const data = activePests[Math.floor(Math.random() * activePests.length)];
             enemies.push(new Enemy(data));
         }
-        // 每 1500 幀一波
         if (frame % 1500 === 0) {
             waveInStage++;
             waveEl.textContent = `${waveInStage}/5`;
